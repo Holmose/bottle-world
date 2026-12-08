@@ -558,7 +558,7 @@ function musicTick() {
 setInterval(musicTick, 60);
 
 // ---------- 游戏状态 ----------
-const state = { coins: 0, lives: 3, time: 120, spawn: [X0 + 1.5 * B, Y0 + B], over: false };
+const state = { coins: 0, lives: 3, time: 120, spawn: [X0 + 1.5 * B, Y0 + B], over: false, started: false };
 const $ = (id) => document.getElementById(id);
 function hud() {
   $('coins').textContent = state.coins; $('total').textContent = coins.length;
@@ -800,7 +800,7 @@ function kill() {
   player.dead = 1.1; sfx.die(); state.lives--;
 }
 function reset() {
-  Object.assign(state, { coins: 0, lives: 3, time: 120, spawn: [X0 + 1.5 * B, Y0 + B], over: false });
+  Object.assign(state, { coins: 0, lives: 3, time: 120, spawn: [X0 + 1.5 * B, Y0 + B], over: false, started: false });
   Object.assign(player, { x: state.spawn[0], y: state.spawn[1], vx: 0, vy: 0, dead: 0, win: false, buffer: 0, coyote: 0, ride: null, jumping: false });
   cam.tx = player.x; cam.ty = 0;
   for (const e of enemies) { e.alive = true; e.squash = 0; e.x = e.home; e.vx = -Math.abs(e.vx); e.g.visible = true; e.g.scale.set(1, 1, 1); }
@@ -819,13 +819,18 @@ function reset() {
 }
 function loadLevel(n) {
   L = n; buildLevel(); reset();
-  say('第 ' + (n + 1) + ' 关 · ' + LEVELS[n].name, '按任意键开始');
+  say('第 ' + (n + 1) + ' 关 · ' + LEVELS[n].name, '动一下就开始计时');
   clearTimeout(loadLevel.t); loadLevel.t = setTimeout(() => say(''), 2200);
 }
 
 function update(dt) {
   const p = player;
   if (state.over) return;
+  // 主角动起来之前，什么都不跑：计时不走，敌人和平台也不动
+  if (!state.started) {
+    if (!(left() || right() || jumpHeld())) return;
+    state.started = true;
+  }
   if (p.dead > 0) {
     p.dead -= dt; p.vy -= GRAV * dt; p.y += p.vy * dt;
     if (p.dead <= 0) {

@@ -39,7 +39,8 @@ async def main():
         no_enemy = "()=>{for(const e of enemies){e.alive=false;e.g.visible=false;}}"
 
         async def lvl(n):
-            await pg.evaluate(f"()=>loadLevel({n})"); await pg.wait_for_timeout(500)
+            await pg.evaluate(f"()=>{{loadLevel({n});state.started=true;}}"); await pg.wait_for_timeout(500)
+        rst = lambda: pg.evaluate("()=>{reset();state.started=true;}")
 
         # 1 三关都能加载，主题各不相同
         themes = []
@@ -47,6 +48,16 @@ async def main():
             await lvl(n)
             themes.append(await pg.evaluate("()=>skyU.uHor.value.toArray().map(v=>+v.toFixed(2)).join(',')"))
         res.append(("1 三关加载+主题", ok(len(set(themes)) == 3), " | ".join(themes)))
+
+        # 1b 主角没动之前计时不走、敌人不动
+        await pg.evaluate("()=>loadLevel(0)"); await pg.wait_for_timeout(400)
+        t0 = await pg.evaluate("()=>state.time"); e0 = await pg.evaluate("()=>enemies[0].x")
+        await pg.wait_for_timeout(1500)
+        t1 = await pg.evaluate("()=>state.time"); e1 = await pg.evaluate("()=>enemies[0].x")
+        res.append(("1b 没动不计时", ok(abs(t1 - t0) < 1e-6 and abs(e1 - e0) < 1e-6), f"时间 {t0}→{t1} 敌人 x {e0:.3f}→{e1:.3f}"))
+        await pg.keyboard.down("KeyD"); await pg.wait_for_timeout(700); await pg.keyboard.up("KeyD")
+        t2 = await pg.evaluate("()=>state.time")
+        res.append(("1c 动了才计时", ok(t2 < t1 - 0.3), f"时间 {t1}→{t2:.2f}"))
 
         # 2 第一关：开局、跳跃、问号砖、碎砖、尖刺
         await lvl(0)
@@ -58,20 +69,20 @@ async def main():
             await pg.wait_for_timeout(30); ymax = max(ymax, await pg.evaluate("()=>player.y"))
         await pg.keyboard.up("Space")
         res.append(("3 跳跃高度", ok((ymax - y0) / B > 3.2), f"{(ymax - y0) / B:.2f} 格"))
-        await pg.evaluate("()=>reset()"); await pg.evaluate(no_enemy)
+        await rst(); await pg.evaluate(no_enemy)
         await put(6); await pg.wait_for_timeout(100)
         await pg.keyboard.down("Space"); await pg.wait_for_timeout(500); await pg.keyboard.up("Space"); await pg.wait_for_timeout(400)
         s = await state(); res.append(("4 问号砖出金币", ok(s["coins"] == 1), f"金币 {s['coins']}"))
-        await pg.evaluate("()=>reset()"); await pg.evaluate(no_enemy)
+        await rst(); await pg.evaluate(no_enemy)
         await put(7); await pg.wait_for_timeout(100)
         await pg.keyboard.down("Space"); await pg.wait_for_timeout(500); await pg.keyboard.up("Space"); await pg.wait_for_timeout(400)
         v = await pg.evaluate("()=>grid[4][7]"); res.append(("5 顶碎砖", ok(v == "."), f"grid[4][7]='{v}'"))
-        await pg.evaluate("()=>reset()")
+        await rst()
         await put(33); await pg.wait_for_timeout(250)
         s = await state(); res.append(("6 尖刺致死", ok(s["dead"] > 0 and s["lives"] == 2), f"命 {s['lives']}"))
 
         # 7 第一关：机器人真实通关（敌人全开）
-        await pg.evaluate("()=>reset()"); await pg.wait_for_timeout(300)
+        await rst(); await pg.wait_for_timeout(300)
         await pg.keyboard.down("KeyD")
         for _ in range(900):
             st = await pg.evaluate("()=>({x:player.x,d:player.dead,w:player.win})")
@@ -89,13 +100,13 @@ async def main():
         await pg.wait_for_timeout(300)
         s1 = await state(); await pg.wait_for_timeout(700); s2 = await state()
         res.append(("8 移动平台能站住", ok(s1["ground"] and s2["ground"] and abs(s2["x"] - s1["x"]) > 0.01), f"x {s1['x']}→{s2['x']}"))
-        await pg.evaluate("()=>reset()"); await pg.evaluate(no_enemy)
+        await rst(); await pg.evaluate(no_enemy)
         await put(34); await pg.wait_for_timeout(120)
         ymax = await pg.evaluate("()=>player.y")
         for _ in range(40):
             await pg.wait_for_timeout(25); ymax = max(ymax, await pg.evaluate("()=>player.y"))
         res.append(("9 弹簧弹起", ok((ymax - (Y0 + B)) / B > 5), f"上升 {(ymax - (Y0 + B)) / B:.2f} 格"))
-        await pg.evaluate("()=>reset()"); await pg.evaluate(no_enemy)
+        await rst(); await pg.evaluate(no_enemy)
         await put(34); await pg.keyboard.down("KeyD")
         for _ in range(140):
             if await pg.evaluate("()=>player.win"): break
@@ -133,7 +144,7 @@ async def main():
         res.append(("13 配乐启动", ok(m["ctx"] and m["on"] and m["step"] > 0), f"ctx={m['ctx']} step={m['step']}"))
 
         # 14 镜头跟随
-        await pg.evaluate("()=>reset()"); await pg.evaluate(no_enemy)
+        await rst(); await pg.evaluate(no_enemy)
         await put(13); await pg.wait_for_timeout(1500)
         camx = await pg.evaluate("()=>cam.tx")
         want = await pg.evaluate("()=>{const v=new THREE.Vector3(player.x+player.face*0.18,0,0); rig.localToWorld(v); return v.x;}")
