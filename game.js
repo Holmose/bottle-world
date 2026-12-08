@@ -630,7 +630,7 @@ function bindBtn(id, code) {
 }
 bindBtn('bL', 'KeyA'); bindBtn('bR', 'KeyD'); bindBtn('bJ', 'Space');
 
-const cam = { yaw: 0.32, pitch: 0.16, dist: innerWidth / innerHeight > 1.8 ? 4.4 : 3.8, tx: 0, ty: 0, tz: 0 };
+const cam = { yaw: 0.32, pitch: 0.16, dist: innerWidth / innerHeight > 1.8 ? 4.4 : innerWidth / innerHeight < 0.8 ? 5.8 : 3.8, tx: 0, ty: 0, tz: 0 };
 const pts = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { startAudio(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
@@ -1025,7 +1025,11 @@ const finalPass = fsPass(`uniform sampler2D uScene, uBloom; uniform float uTime,
 const camTarget = new THREE.Vector3(), wp = new THREE.Vector3();
 function updateCamera(dt) {
   const k = Math.min(1, dt * 5);
-  wp.set(player.x + player.face * 0.18, (player.y + player.h / 2) * 0.35, 0);
+  // 宽屏：完全跟着主角。竖屏：少跟一点，让瓶子留在画面中间（否则只看到瓶子一头）
+  const aspect = innerWidth / innerHeight;
+  const follow = aspect >= 1.2 ? 1 : Math.max(0.35, aspect / 1.2);
+  const lx = 0.4 + (player.x + player.face * 0.18 - 0.4) * follow;
+  wp.set(lx, (player.y + player.h / 2) * 0.35, 0);
   rig.localToWorld(wp);
   cam.tx += (wp.x - cam.tx) * k; cam.ty += (wp.y - cam.ty) * k; cam.tz += (wp.z - cam.tz) * k;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -1058,8 +1062,14 @@ function floatBottle(dt, time) {
 
 function resize() {
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h);   // 必须更新 CSS 尺寸：手机像素比是 2~3，不更新的话只会显示左上角 1/4
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // 竖屏时横向视野太窄：加大视角，保证横向至少能看到 42° 宽（上限 60°，免得太畸变）
+  const minH = 42 * Math.PI / 180;
+  const v = 2 * Math.atan(Math.tan(minH / 2) / aspect) * 180 / Math.PI;
+  camera.fov = Math.min(60, Math.max(32, v));
+  camera.updateProjectionMatrix();
   postRT.setSize(Math.round(w * pr), Math.round(h * pr));
   const bw = Math.max(2, Math.round(w * pr / 4)), bh = Math.max(2, Math.round(h * pr / 4));
   bloomA.setSize(bw, bh); bloomB.setSize(bw, bh);

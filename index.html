@@ -39,6 +39,12 @@
   #bJ { right: max(20px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); width: 92px; height: 92px; font-size: 20px; }
   @media (max-width: 700px), (pointer: coarse) { #help { display: none; } }
   @media (max-width: 700px) { #hud { font-size: 15px; gap: 14px; } #hud b { font-size: 20px; } }
+  /* 窄屏：关卡按钮挪到第二行，别压住金币数 */
+  @media (max-width: 560px) {
+    #lv { top: calc(max(14px, env(safe-area-inset-top)) + 34px); left: max(14px, env(safe-area-inset-left)); right: auto; gap: 6px; }
+    #lv button { font-size: 12px; padding: 5px 10px; }
+    #hud { font-size: 14px; gap: 12px; } #hud b { font-size: 18px; } #lives { font-size: 18px; }
+  }
 </style>
 </head>
 <body>
