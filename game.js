@@ -630,7 +630,7 @@ function bindBtn(id, code) {
 }
 bindBtn('bL', 'KeyA'); bindBtn('bR', 'KeyD'); bindBtn('bJ', 'Space');
 
-const cam = { yaw: 0.32, pitch: 0.16, dist: innerWidth / innerHeight > 1.8 ? 4.4 : innerWidth / innerHeight < 0.8 ? 5.8 : 3.8, tx: 0, ty: 0, tz: 0 };
+const cam = { yaw: 0.32, pitch: 0.16, dist: innerWidth / innerHeight > 1.8 ? 4.4 : innerWidth / innerHeight < 0.8 ? 4.6 : 3.8, tx: 0, ty: 0, tz: 0 };
 const pts = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { startAudio(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
@@ -1025,11 +1025,8 @@ const finalPass = fsPass(`uniform sampler2D uScene, uBloom; uniform float uTime,
 const camTarget = new THREE.Vector3(), wp = new THREE.Vector3();
 function updateCamera(dt) {
   const k = Math.min(1, dt * 5);
-  // 宽屏：完全跟着主角。竖屏：少跟一点，让瓶子留在画面中间（否则只看到瓶子一头）
-  const aspect = innerWidth / innerHeight;
-  const follow = aspect >= 1.2 ? 1 : Math.max(0.35, aspect / 1.2);
-  const lx = 0.4 + (player.x + player.face * 0.18 - 0.4) * follow;
-  wp.set(lx, (player.y + player.h / 2) * 0.35, 0);
+  // 镜头完全跟着主角（所有画幅都一样），主角永远在画面中间
+  wp.set(player.x + player.face * 0.18, (player.y + player.h / 2) * 0.35, 0);
   rig.localToWorld(wp);
   cam.tx += (wp.x - cam.tx) * k; cam.ty += (wp.y - cam.ty) * k; cam.tz += (wp.z - cam.tz) * k;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
