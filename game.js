@@ -39,7 +39,7 @@ const LEVELS = [
   {
     name: '夜航', key: -3, bpm: 126,
     theme: {
-      tint: [0.62, 0.74, 1.0], hor: [0.14, 0.20, 0.38], zen: [0.03, 0.06, 0.16], glow: [0.18, 0.24, 0.38],
+      tint: [0.62, 0.74, 1.0], hor: [0.14, 0.20, 0.38], zen: [0.03, 0.06, 0.16], glow: [0.05, 0.07, 0.12],
       deep: [0.01, 0.035, 0.09], shallow: [0.05, 0.14, 0.26], sun: [-0.22, 0.07, -0.97],
       keyCol: 0xc4d8ff, keyInt: 1.9, hemiSky: 0x9db8ff, hemiGround: 0x18223a, hemiInt: 1.2, stars: 1.0, glass: 0xa8d0f0, moon: true,
     },
@@ -348,13 +348,23 @@ const oceanMat = new THREE.ShaderMaterial({
 const ocean = new THREE.Mesh(oceanGeo, oceanMat);
 ocean.frustumCulled = false; scene.add(ocean);
 
-// 夜航关天上的月亮：一个亮盘 + 一圈光晕，跟着相机走
+// 夜航关天上的月亮：不画月面，只有一团柔光——亮核 + 光晕
+const MOON_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const skyMoon = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(0xdbe6ff) } },
+  vertexShader: MOON_VS,
+  fragmentShader: `
+    uniform vec3 uColor; varying vec2 vUv;
+    void main(){ vec2 c = vUv - 0.5; float r = length(c) * 2.0;
+      float core = exp(-r * r * 55.0);                       // 亮核
+      float halo = exp(-r * r * 2.0) * 0.20;                 // 光晕
+      float a = (core * 0.95 + halo) * (1.0 - smoothstep(0.3, 1.0, r));
+      gl_FragColor = vec4(pow(uColor, vec3(2.2)) * a, 1.0); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+}));
+skyMoon.renderOrder = -0.8;
 const moonSky = new THREE.Group(); scene.add(moonSky);
-const moonHalo = new THREE.Mesh(new THREE.CircleGeometry(6, 48),
-  new THREE.MeshBasicMaterial({ color: 0xbcd0ff, transparent: true, opacity: 0.10, depthWrite: false }));
-const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(2.1, 48), new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
-moonDisc.renderOrder = -0.8; moonHalo.renderOrder = -0.7;
-moonSky.add(moonHalo, moonDisc);
+moonSky.add(skyMoon);
 
 // 远处的岛和灯塔
 const far = new THREE.Group(); scene.add(far);
@@ -1027,8 +1037,8 @@ function updateCamera(dt) {
   if (moonSky.visible) {
     const d = skyU.uSun.value;
     moonSky.position.copy(camera.position);
-    moonDisc.position.set(d.x * 95, d.y * 95, d.z * 95); moonHalo.position.copy(moonDisc.position);
-    moonDisc.lookAt(camera.position); moonHalo.lookAt(camera.position);
+    skyMoon.position.set(d.x * 95, d.y * 95, d.z * 95);
+    skyMoon.lookAt(camera.position);
   }
 }
 
