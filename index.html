@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>瓶中世界</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0908; overflow: hidden; touch-action: none;
+               font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { display: block; }
+  #hud { position: fixed; left: max(22px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top));
+         color: #f1e9d8; font-size: 17px; letter-spacing: .04em; text-shadow: 0 1px 3px rgba(0,0,0,.85);
+         user-select: none; pointer-events: none; display: flex; gap: 22px; align-items: baseline; }
+  #hud b { font-size: 24px; color: #ffd34d; }
+  #lives { color: #ff5a5a; font-size: 22px; letter-spacing: .1em; }
+  #time { font-variant-numeric: tabular-nums; }
+  #lv { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top));
+        display: flex; gap: 8px; user-select: none; }
+  #lv button { font: inherit; font-size: 14px; color: #f1e9d8; background: rgba(20,16,12,.55);
+               border: 1px solid rgba(241,233,216,.35); border-radius: 999px; padding: 6px 14px; cursor: pointer;
+               backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #lv button.on { background: rgba(255,207,77,.9); color: #241a05; border-color: transparent; font-weight: 600; }
+  #help { position: fixed; left: max(22px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
+          color: #b9ad98; font-size: 13px; line-height: 1.7; text-shadow: 0 1px 3px rgba(0,0,0,.85);
+          user-select: none; pointer-events: none; }
+  #msg { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+         color: #fff; font-size: 40px; letter-spacing: .12em; text-shadow: 0 2px 16px rgba(0,0,0,.9); pointer-events: none; text-align: center; }
+  #msg small { font-size: 16px; letter-spacing: .08em; margin-top: 14px; color: #f1e9d8; }
+  /* 触屏按键 */
+  #pad { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #pad.show { display: block; }
+  #pad button { position: absolute; pointer-events: auto; width: 76px; height: 76px; border-radius: 50%;
+                background: rgba(20,16,12,.42); border: 1.5px solid rgba(241,233,216,.4); color: #f1e9d8;
+                font-size: 26px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+                -webkit-tap-highlight-color: transparent; user-select: none; touch-action: none; }
+  #pad button.hit { background: rgba(255,207,77,.55); }
+  #bL { left: max(20px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); }
+  #bR { left: calc(max(20px, env(safe-area-inset-left)) + 92px); bottom: max(26px, env(safe-area-inset-bottom)); }
+  #bJ { right: max(20px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); width: 92px; height: 92px; font-size: 20px; }
+  @media (max-width: 700px), (pointer: coarse) { #help { display: none; } }
+  @media (max-width: 700px) { #hud { font-size: 15px; gap: 14px; } #hud b { font-size: 20px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <span>金币 <b id="coins">0</b>/<span id="total">0</span></span>
+  <span id="lives">♥♥♥</span>
+  <span>时间 <b id="time">120</b></span>
+</div>
+<div id="lv"></div>
+<div id="help">A/D 或 ←/→ 移动　·　空格/W/↑ 跳（按住跳得高）　·　拖动转视角　·　滚轮缩放　·　R 重来　·　M 静音　·　N 下一关</div>
+<div id="msg"></div>
+<div id="pad">
+  <button id="bL">◀</button><button id="bR">▶</button><button id="bJ">跳</button>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

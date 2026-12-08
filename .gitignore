@@ -1,0 +1,6 @@
+.DS_Store
+shots/
+*.log
+node_modules/
+__pycache__/
+._*
