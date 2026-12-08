@@ -39,9 +39,9 @@ const LEVELS = [
   {
     name: '夜航', key: -3, bpm: 126,
     theme: {
-      tint: [0.52, 0.64, 0.98], hor: [0.10, 0.15, 0.30], zen: [0.015, 0.03, 0.09], glow: [0.72, 0.84, 1.0],
-      deep: [0.006, 0.02, 0.06], shallow: [0.03, 0.10, 0.20], sun: [0.42, 0.36, -0.83],
-      keyCol: 0xbcd4ff, keyInt: 1.5, hemiSky: 0x8fb0ff, hemiGround: 0x101828, hemiInt: 0.95, stars: 1.0, glass: 0xa8d0f0,
+      tint: [0.62, 0.74, 1.0], hor: [0.14, 0.20, 0.38], zen: [0.03, 0.06, 0.16], glow: [0.18, 0.24, 0.38],
+      deep: [0.01, 0.035, 0.09], shallow: [0.05, 0.14, 0.26], sun: [-0.22, 0.07, -0.97],
+      keyCol: 0xc4d8ff, keyInt: 1.9, hemiSky: 0x9db8ff, hemiGround: 0x18223a, hemiInt: 1.2, stars: 1.0, glass: 0xa8d0f0, moon: true,
     },
     plats: [[23, 25]], patrol: { 9: 2.0, 32: 1.2 },
     rows: [
@@ -348,6 +348,14 @@ const oceanMat = new THREE.ShaderMaterial({
 const ocean = new THREE.Mesh(oceanGeo, oceanMat);
 ocean.frustumCulled = false; scene.add(ocean);
 
+// 夜航关天上的月亮：一个亮盘 + 一圈光晕，跟着相机走
+const moonSky = new THREE.Group(); scene.add(moonSky);
+const moonHalo = new THREE.Mesh(new THREE.CircleGeometry(6, 48),
+  new THREE.MeshBasicMaterial({ color: 0xbcd0ff, transparent: true, opacity: 0.10, depthWrite: false }));
+const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(2.1, 48), new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
+moonDisc.renderOrder = -0.8; moonHalo.renderOrder = -0.7;
+moonSky.add(moonHalo, moonDisc);
+
 // 远处的岛和灯塔
 const far = new THREE.Group(); scene.add(far);
 {
@@ -517,16 +525,26 @@ const sfx = {
   win: () => [523, 659, 784, 1047, 1319].forEach((f, k) => setTimeout(() => beep(f, 0.24, 'square', 0.05), k * 110)),
 };
 
-// 配乐：八小节循环，C 大调 I–V–vi–IV，旋律 + 贝斯 + 琶音 + 鼓
-const music = { step: 0, next: 0, key: 0, stepDur: 0.25 };
+// 配乐：三关各一条。八小节循环，每小节 8 个八分音符；和弦是相对 C 的半音
+const music = { step: 0, next: 0, song: null };
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
-const CHORDS = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]];
-const PROG = [0, 1, 2, 3, 0, 1, 3, 1];
-const MELODY = [
-  [76, 79, 84, 79, 76, 79, 84, 0], [74, 79, 83, 79, 74, 79, 83, 0],
-  [72, 76, 81, 76, 72, 76, 81, 0], [72, 77, 81, 77, 72, 77, 81, 79],
-  [76, 79, 84, 79, 76, 79, 84, 0], [74, 79, 83, 79, 74, 79, 83, 0],
-  [81, 77, 72, 77, 81, 84, 81, 77], [79, 83, 86, 83, 79, 0, 0, 0],
+const CHORDS = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]];      // C  G  Am  F
+const SONGS = [
+  { key: 0, bpm: 118, prog: [0, 1, 2, 3, 0, 1, 3, 1],                    // 黄昏：C 大调 I–V–vi–IV
+    mel: [[76, 79, 84, 79, 76, 79, 84, 0], [74, 79, 83, 79, 74, 79, 83, 0],
+          [72, 76, 81, 76, 72, 76, 81, 0], [72, 77, 81, 77, 72, 77, 81, 79],
+          [76, 79, 84, 79, 76, 79, 84, 0], [74, 79, 83, 79, 74, 79, 83, 0],
+          [81, 77, 72, 77, 81, 84, 81, 77], [79, 83, 86, 83, 79, 0, 0, 0]] },
+  { key: -3, bpm: 126, prog: [2, 3, 0, 1, 2, 3, 0, 1],                   // 夜航：a 小调 vi–IV–I–V
+    mel: [[69, 72, 76, 72, 69, 72, 76, 0], [69, 72, 77, 72, 69, 72, 77, 0],
+          [67, 72, 76, 72, 67, 72, 76, 0], [67, 71, 74, 71, 67, 71, 74, 71],
+          [76, 72, 69, 72, 76, 72, 69, 0], [77, 72, 69, 72, 77, 72, 69, 0],
+          [76, 72, 67, 72, 76, 79, 76, 72], [74, 71, 67, 71, 74, 0, 0, 0]] },
+  { key: 2, bpm: 134, prog: [0, 3, 1, 3, 0, 3, 1, 1],                    // 晨曦：D 大调 I–IV–V–IV
+    mel: [[74, 78, 81, 78, 74, 78, 81, 0], [74, 79, 83, 79, 74, 79, 83, 0],
+          [73, 76, 81, 76, 73, 76, 81, 0], [74, 79, 83, 79, 74, 79, 83, 86],
+          [86, 81, 78, 81, 86, 81, 78, 0], [86, 83, 79, 83, 86, 83, 79, 0],
+          [85, 81, 76, 81, 85, 81, 76, 81], [83, 79, 74, 79, 83, 0, 0, 0]] },
 ];
 let noiseBuf = null;
 function hat(t) {
@@ -538,21 +556,22 @@ function hat(t) {
   }
   const s = actx.createBufferSource(); s.buffer = noiseBuf;
   const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.03, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  const g = actx.createGain(); g.gain.setValueAtTime(0.045, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
   s.connect(f); f.connect(g); g.connect(actx.destination); s.start(t); s.stop(t + 0.06);
 }
 function musicTick() {
-  if (!actx || !musicOn || muted || actx.state !== 'running') return;
+  if (!actx || !musicOn || muted || actx.state !== 'running' || !music.song) return;
+  const sg = music.song, sd = 60 / sg.bpm / 2;
   if (music.next < actx.currentTime) music.next = actx.currentTime + 0.05;
   while (music.next < actx.currentTime + 0.25) {
-    const s = music.step, bar = Math.floor(s / 8) % 8, i = s % 8, t = music.next, ch = CHORDS[PROG[bar]];
-    const m = MELODY[bar][i];
-    if (m) tone(midi(m + music.key), t, music.stepDur * 0.95, 'triangle', 0.040);
-    if (i === 0 || i === 4) tone(midi(36 + ch[0] + music.key), t, music.stepDur * 1.8, 'sine', 0.075);
-    tone(midi(60 + ch[i % 3] + music.key), t, music.stepDur * 0.6, 'square', 0.010);
-    if (i === 0 || i === 4) tone(120, t, 0.14, 'sine', 0.11, 0.4);
+    const s = music.step, bar = Math.floor(s / 8) % 8, i = s % 8, t = music.next, ch = CHORDS[sg.prog[bar]];
+    const m = sg.mel[bar][i];
+    if (m) tone(midi(m + sg.key), t, sd * 0.95, 'triangle', 0.062);
+    if (i === 0 || i === 4) tone(midi(48 + ch[0] + sg.key), t, sd * 1.8, 'sine', 0.105);
+    tone(midi(60 + ch[i % 3] + sg.key), t, sd * 0.6, 'square', 0.017);
+    if (i === 0 || i === 4) tone(120, t, 0.14, 'sine', 0.15, 0.4);
     if (i % 2 === 1) hat(t);
-    music.next += music.stepDur; music.step = (music.step + 1) % 64;
+    music.next += sd; music.step = (music.step + 1) % 64;
   }
 }
 setInterval(musicTick, 60);
@@ -591,6 +610,7 @@ const jumpHeld = () => keys.Space || keys.KeyW || keys.ArrowUp;
 const pad = $('pad');
 if (matchMedia('(pointer: coarse)').matches) pad.classList.add('show');
 addEventListener('touchstart', () => { pad.classList.add('show'); startAudio(); }, { once: true, passive: true });
+addEventListener('pointerdown', startAudio);
 function bindBtn(id, code) {
   const el = $(id);
   const down = (e) => { e.preventDefault(); startAudio(); keys[code] = true; el.classList.add('hit'); if (code === 'Space') player.buffer = 0.12; };
@@ -644,7 +664,8 @@ function applyTheme(th) {
   for (const s of inStars) s.visible = th.stars > 0.05;
   moon.visible = th.stars > 0.5;
   for (const m of [bottleBack, bottleFront]) m.material.uniforms.uTint.value.setHex(th.glass);
-  music.key = LEVELS[L].key; music.stepDur = 60 / LEVELS[L].bpm / 2;
+  moonSky.visible = !!th.moon;
+  music.song = SONGS[L];
 }
 
 function buildLevel() {
@@ -1003,6 +1024,12 @@ function updateCamera(dt) {
   camera.lookAt(camTarget);
   sky.position.copy(camera.position); skyStars.position.copy(camera.position);
   far.position.set(camera.position.x, 0, camera.position.z);
+  if (moonSky.visible) {
+    const d = skyU.uSun.value;
+    moonSky.position.copy(camera.position);
+    moonDisc.position.set(d.x * 95, d.y * 95, d.z * 95); moonHalo.position.copy(moonDisc.position);
+    moonDisc.lookAt(camera.position); moonHalo.lookAt(camera.position);
+  }
 }
 
 let drift = 0;
